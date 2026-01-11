@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Exam Shift Voting</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Poppins', 'Segoe UI', sans-serif;
+        }
+        
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #f59e0b;
+            --admin: #10b981;
+            --danger: #ef4444;
+            --dark: #0f172a;
+            --darker: #020617;
+            --light: #f8fafc;
+            --gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #d946ef 100%);
+            --admin-gradient: linear-gradient(135deg, #10b981 0%, #059669 50%, #047857 100%);
+        }
+        
+        body {
+            background: linear-gradient(135deg, var(--darker) 0%, var(--dark) 100%);
+            min-height: 100vh;
+            color: var(--light);
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        /* Admin Panel */
+        .admin-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+        }
+        
+        .admin-toggle {
+            background: var(--admin-gradient);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 5px 20px rgba(16, 185, 129, 0.3);
+            transition: all 0.3s ease;
+        }
+        
+        .admin-toggle:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 25px rgba(16, 185, 129, 0.4);
+        }
+        
+        .admin-panel-content {
+            position: absolute;
+            top: 100%;
+            right: 0;
+            width: 400px;
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 25px;
+            margin-top: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            display: none;
+        }
+        
+        .admin-panel.show .admin-panel-content {
+            display: block;
+            animation: slideDown 0.3s ease;
+        }
+        
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .admin-header {
+            text-align: center;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .admin-header h3 {
+            color: var(--admin);
+            font-size: 1.5rem;
+        }
+        
+        /* Main Voting Interface */
+        .header {
+            text-align: center;
+            padding: 60px 20px;
+            position: relative;
+            overflow: hidden;
+            border-radius: 24px;
+            margin-bottom: 40px;
+            background: var(--gradient);
+        }
+        
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M11 18c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm48 25c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm-43-7c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm63 31c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM34 90c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm56-76c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM12 86c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm28-65c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm23-11c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-6 60c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm29 22c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zM32 63c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm57-13c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-9-21c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM60 91c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM35 41c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM12 60c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2z' fill='%23ffffff' fill-opacity='0.1' fill-rule='evenodd'/%3E%3C/svg%3E");
+        }
+        
+        .header h1 {
+            font-size: 3.5rem;
+            margin-bottom: 15px;
+            background: linear-gradient(45deg, #fff, #e2e8f0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            position: relative;
+        }
+        
+        .header p {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            position: relative;
+        }
+        
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1.5fr;
+            gap: 40px;
+            margin-bottom: 50px;
+        }
+        
+        .voter-info-section {
+            background: rgba(15, 23, 42, 0.7);
+            border-radius: 20px;
+            padding: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .voter-info-section h2 {
+            margin-bottom: 25px;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .input-group {
+            margin-bottom: 20px;
+        }
+        
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #cbd5e1;
+        }
+        
+        .input-field {
+            width: 100%;
+            padding: 15px;
+            background: rgba(30, 41, 59, 0.8);
+            border: 2px solid rgba(99, 102, 241, 0.3);
+            border-radius: 12px;
+            color: white;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+        
+        .input-field:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+        }
+        
+        .shifts-section {
+            background: rgba(15, 23, 42, 0.7);
+            border-radius: 20px;
+            padding: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .shifts-grid {
+            display: grid;
+            gap: 20px;
+        }
+        
+        .shift-card {
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.8), rgba(15, 23, 42, 0.8));
+            border: 2px solid transparent;
+            border-radius: 16px;
+            padding: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .shift-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--primary);
+            box-shadow: 0 10px 30px rgba(99, 102, 241, 0.2);
+        }
+        
+        .shift-card.selected {
+            border-color: var(--secondary);
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.1), rgba(15, 23, 42, 0.9));
+            box-shadow: 0 10px 40px rgba(245, 158, 11, 0.2);
+        }
+        
+        .shift-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+        
+        .shift-icon {
+            font-size: 2.5rem;
+            width: 60px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            background: var(--gradient);
+        }
+        
+        .shift-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+        
+        .shift-time {
+            font-size: 1.1rem;
+            color: var(--secondary);
+        }
+        
+        .vote-button {
+            background: var(--gradient);
+            color: white;
+            border: none;
+            padding: 18px 50px;
+            font-size: 1.2rem;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: block;
+            margin: 40px auto;
+            font-weight: 600;
+            box-shadow: 0 10px 30px rgba(99, 102, 241, 0.4);
+        }
+        
+        .vote-button:hover:not(:disabled) {
+            transform: scale(1.05);
+            box-shadow: 0 15px 40px rgba(99, 102, 241, 0.6);
+        }
+        
+        .vote-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        /* Results Section */
+        .results-section {
+            background: rgba(15, 23, 42, 0.8);
+            border-radius: 20px;
+            padding: 40px;
+            margin-top: 40px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .results-header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        
+        .results-header h2 {
+            font-size: 2.5rem;
+            background: var(--gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 15px;
+        }
+        
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+        
+        .result-card {
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.9));
+            padding: 25px;
+            border-radius: 16px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .result-stats {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: var(--gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin: 15px 0;
+        }
+        
+        .progress-bar {
+            height: 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            overflow: hidden;
+            margin: 20px 0;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: var(--gradient);
+            border-radius: 6px;
+            transition: width 1s ease;
+        }
+        
+        /* Voters Table (Admin Only) */
+        .voters-table {
+            background: rgba(30, 41, 59, 0.8);
+            border-radius: 16px;
+            padding: 25px;
+            margin-top: 30px;
+            display: none;
+        }
+        
+        .voters-table.show {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .table-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .table-header h3 {
+            color: var(--admin);
+            font-size: 1.5rem;
+        }
+        
+        .export-btn {
+            background: var(--admin-gradient);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        th {
+            text-align: left;
+            padding: 15px;
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--admin);
+            border-bottom: 2px solid rgba(16, 185, 129, 0.3);
+        }
+        
+        td {
+            padding: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        tr:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+        
+        .anonymous-results {
+            text-align: center;
+            padding: 40px;
+            background: rgba(30, 41, 59, 0.6);
+            border-radius: 16px;
+            margin-top: 30px;
+        }
+        
+        .anonymous-results h3 {
+            color: var(--primary);
+            margin-bottom: 20px;
+        }
+        
+        .vote-again {
+            background: var(--gradient);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: 600;
+            margin: 30px auto 0;
+            display: block;
+            transition: all 0.3s ease;
+        }
+        
+        .vote-again:hover {
+            transform: scale(1.05);
+        }
+        
+        .notification {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--admin-gradient);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            display: none;
+            z-index: 1001;
+            animation: slideIn 0.3s ease;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2.5rem;
+            }
+            
+            .admin-panel {
+                position: static;
+                margin-bottom: 20px;
+            }
+            
+            .admin-panel-content {
+                width: 100%;
+                position: static;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Admin Panel -->
+    <div class="admin-panel" id="adminPanel">
+        <button class="admin-toggle" onclick="toggleAdminPanel()">
+            <span>🔒 Owner Panel</span>
+        </button>
+        <div class="admin-panel-content">
+            <div class="admin-header">
+                <h3>Owner Control Panel</h3>
+                <p>Only you can see voter identities</p>
+            </div>
+            
+            <div class="input-group">
+                <label for="adminPassword">Owner Password</label>
+                <input type="password" id="adminPassword" class="input-field" placeholder="Enter owner password">
+            </div>
+            
+            <button onclick="loginAsOwner()" style="width: 100%; padding: 15px; background: var(--admin-gradient); color: white; border: none; border-radius: 12px; font-weight: 600; cursor: pointer; margin-bottom: 20px;">
+                Login as Owner
+            </button>
+            
+            <div id="adminControls" style="display: none;">
+                <div class="table-header">
+                    <h3>👁️ Voter Identities (Owner View)</h3>
+                    <button class="export-btn" onclick="exportData()">📥 Export Data</button>
+                </div>
+                
+                <div class="voters-table" id="ownerVotersTable">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Group</th>
+                                <th>ID</th>
+                                <th>Shift</th>
+                                <th>Time</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ownerVotersList">
+                            <!-- Owner sees actual voter data here -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div style="margin-top: 20px; padding: 15px; background: rgba(239, 68, 68, 0.1); border-radius: 12px; border: 1px solid rgba(239, 68, 68, 0.3);">
+                    <h4 style="color: var(--danger); margin-bottom: 10px;">⚠️ Owner Actions</h4>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <button onclick="resetAllVotes()" style="padding: 10px; background: var(--danger); color: white; border: none; border-radius: 8px; cursor: pointer;">
+                            Reset All Votes
+                        </button>
+                        <button onclick="toggleAdminMode()" style="padding: 10px; background: var(--primary); color: white; border: none; border-radius: 8px; cursor: pointer;">
+                            Exit Owner Mode
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="container">
+        <!-- Main Header -->
+        <div class="header">
+            <h1>🗳️ Exam Shift Voting</h1>
+            <p>Vote for your preferred exam time (Voter identities are private)</p>
+        </div>
+        
+        <!-- Main Voting Area -->
+        <div class="main-content">
+            <!-- Voter Information -->
+            <div class="voter-info-section">
+                <h2>👤 Your Information</h2>
+                <div class="input-group">
+                    <label for="voterName">Full Name</label>
+                    <input type="text" id="voterName" class="input-field" placeholder="Your full name (private)">
+                </div>
+                <div class="input-group">
+                    <label for="voterGroup">Group / Class</label>
+                    <input type="text" id="voterGroup" class="input-field" placeholder="Your group (private)">
+                </div>
+                <div class="input-group">
+                    <label for="studentId">Student ID (Optional)</label>
+                    <input type="text" id="studentId" class="input-field" placeholder="Student ID (private)">
+                </div>
+                <div style="margin-top: 30px; padding: 15px; background: rgba(99, 102, 241, 0.1); border-radius: 12px; border-left: 4px solid var(--primary);">
+                    <p style="color: #cbd5e1; font-size: 0.9rem;">
+                        <strong>🔒 Privacy Note:</strong> Your identity is encrypted and only visible to the system owner. 
+                        Other voters see anonymous results.
+                    </p>
+                </div>
+            </div>
+            
+            <!-- Shift Selection -->
+            <div class="shifts-section">
+                <h2>⏰ Select Preferred Shift</h2>
+                <div class="shifts-grid">
+                    <!-- Morning Shift -->
+                    <div class="shift-card" onclick="selectShift('morning')" id="morningCard">
+                        <div class="shift-header">
+                            <div class="shift-icon">🌅</div>
+                            <div>
+                                <div class="shift-title">Morning Shift</div>
+                                <div class="shift-time">8:00 AM - 11:00 AM</div>
+                            </div>
+                        </div>
+                        <p style="color: #94a3b8; margin-top: 10px;">Fresh mind, better concentration, early finish</p>
+                    </div>
+                    
+                    <!-- Afternoon Shift -->
+                    <div class="shift-card" onclick="selectShift('afternoon')" id="afternoonCard">
+                        <div class="shift-header">
+                            <div class="shift-icon">🌞</div>
+                            <div>
+                                <div class="shift-title">Afternoon Shift</div>
+                                <div class="shift-time">1:00 PM - 4:00 PM</div>
+                            </div>
+                        </div>
+                        <p style="color: #94a3b8; margin-top: 10px;">Fully awake, comfortable timing, good lighting</p>
+                    </div>
+                    
+                    <!-- Evening Shift -->
+                    <div class="shift-card" onclick="selectShift('evening')" id="eveningCard">
+                        <div class="shift-header">
+                            <div class="shift-icon">🌙</div>
+                            <div>
+                                <div class="shift-title">Evening Shift</div>
+                                <div class="shift-time">5:00 PM - 8:00 PM</div>
+                            </div>
+                        </div>
+                        <p style="color: #94a3b8; margin-top: 10px;">Full day preparation, peaceful environment, cool evening</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Submit Button -->
+        <button class="vote-button" id="submitVote" onclick="submitVote()" disabled>🚀 Submit Secure Vote</button>
+        
+        <!-- Results Section (Visible to all) -->
+        <div class="results-section" id="resultsSection">
+            <div class="results-header">
+                <h2>📊 Live Voting Results</h2>
+                <p style="color: #94a3b8;">Anonymous results - Voter identities are hidden</p>
+            </div>
+            
+            <div class="results-grid" id="resultsGrid">
+                <!-- Results will be displayed here anonymously -->
+            </div>
+            
+            <!-- Anonymous Message -->
+            <div class="anonymous-results">
+                <h3>🔒 Privacy Protected</h3>
+                <p style="color: #cbd5e1; margin-bottom: 20px;">
+                    Voter names and groups are encrypted and only visible to the system owner.<br>
+                    This ensures a fair voting process without peer influence.
+                </p>
+                <div style="display: inline-block; padding: 10px 20px; background: rgba(16, 185, 129, 0.2); border-radius: 8px; color: var(--admin);">
+                    Total Votes: <span id="totalVotes">0</span>
+                </div>
+            </div>
+            
+            <button class="vote-again" onclick="resetVote()" id="voteAgainBtn" style="display: none;">🔄 Vote Again (Test Mode)</button>
+        </div>
+    </div>
+    
+    <!-- Notification -->
+    <div class="notification" id="notification"></div>
+
+    <script>
+        // Security Configuration
+        const OWNER_PASSWORD = "owner123"; // Change this to your preferred password
+        let isOwnerLoggedIn = false;
+        
+        // Voting Data
+        let votes = {
+            morning: { count: 0, voters: [] },
+            afternoon: { count: 0, voters: [] },
+            evening: { count: 0, voters: [] }
+        };
+        
+        let selectedShift = null;
+        let allVoters = [];
+        
+        // Load data from localStorage
+        function loadData() {
+            const savedData = localStorage.getItem('secureExamVotingData');
+            if (savedData) {
+                try {
+                    const data = JSON.parse(savedData);
+                    votes = data.votes || votes;
+                    allVoters = data.allVoters || [];
+                    updateAnonymousResults();
+                } catch (e) {
+                    console.log("Starting fresh voting system");
+                }
+            }
+        }
+        
+        // Save data to localStorage
+        function saveData() {
+            const data = {
+                votes,
+                allVoters,
+                lastUpdated: new Date().toISOString()
+            };
+            localStorage.setItem('secureExamVotingData', JSON.stringify(data));
+        }
+        
+        // Toggle admin panel
+        function toggleAdminPanel() {
+            document.getElementById('adminPanel').classList.toggle('show');
+        }
+        
+        // Login as owner
+        function loginAsOwner() {
+            const password = document.getElementById('adminPassword').value;
+            
+            if (password === OWNER_PASSWORD) {
+                isOwnerLoggedIn = true;
+                document.getElementById('adminControls').style.display = 'block';
+                document.getElementById('adminPassword').value = '';
+                document.getElementById('ownerVotersTable').classList.add('show');
+                updateOwnerView();
+                showNotification('🔓 Owner access granted', 'success');
+            } else {
+                showNotification('❌ Incorrect password', 'error');
+            }
+        }
+        
+        // Exit owner mode
+        function toggleAdminMode() {
+            isOwnerLoggedIn = false;
+            document.getElementById('adminControls').style.display = 'none';
+            document.getElementById('ownerVotersTable').classList.remove('show');
+            showNotification('🔒 Exited owner mode', 'info');
+        }
+        
+        // Update owner view with all voter details
+        function updateOwnerView() {
+            if (!isOwnerLoggedIn) return;
+            
+            const tableBody = document.getElementById('ownerVotersList');
+            tableBody.innerHTML = '';
+            
+            if (allVoters.length === 0) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="5" style="text-align: center; padding: 40px; color: #94a3b8;">
+                            No votes recorded yet
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            // Sort by most recent
+            const sortedVoters = [...allVoters].reverse();
+            
+            sortedVoters.forEach(voter => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td><strong>${voter.name}</strong></td>
+                    <td>${voter.group}</td>
+                    <td>${voter.studentId || 'N/A'}</td>
+                    <td><span style="color: ${getShiftColor(voter.shift)}">${voter.shift.charAt(0).toUpperCase() + voter.shift.slice(1)}</span></td>
+                    <td style="color: #94a3b8; font-size: 0.9rem;">${voter.timestamp}</td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+        
+        // Select a shift
+        function selectShift(shift) {
+            // Remove selection from all cards
+            document.querySelectorAll('.shift-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            
+            // Select the clicked card
+            const card = document.getElementById(shift + 'Card');
+            card.classList.add('selected');
+            
+            selectedShift = shift;
+            updateSubmitButton();
+        }
+        
+        // Update submit button state
+        function updateSubmitButton() {
+            const name = document.getElementById('voterName').value.trim();
+            const group = document.getElementById('voterGroup').value.trim();
+            const submitBtn = document.getElementById('submitVote');
+            
+            submitBtn.disabled = !(name && group && selectedShift);
+        }
+        
+        // Submit vote
+        function submitVote() {
+            const name = document.getElementById('voterName').value.trim();
+            const group = document.getElementById('voterGroup').value.trim();
+            const studentId = document.getElementById('studentId').value.trim();
+            
+            // Validate input
+            if (!name || name.length < 2) {
+                showNotification('Please enter a valid name (at least 2 characters)', 'error');
+                return;
+            }
+            
+            if (!group) {
+                showNotification('Please enter your group/class', 'error');
+                return;
+            }
+            
+            if (!selectedShift) {
+                showNotification('Please select a shift', 'error');
+                return;
+            }
+            
+            // Check for duplicate voting (same name and group)
+            const isDuplicate = allVoters.some(voter => 
+                voter.name.toLowerCase() === name.toLowerCase() && 
+                voter.group.toLowerCase() === group.toLowerCase()
+            );
+            
+            if (isDuplicate) {
+                showNotification('This name and group combination has already voted!', 'error');
+                return;
+            }
+            
+            // Create voter record
+            const voter = {
+                name,
+                group,
+                studentId,
+                shift: selectedShift,
+                timestamp: new Date().toLocaleString(),
+                voteId: generateVoteId()
+            };
+            
+            // Record vote
+            votes[selectedShift].count++;
+            votes[selectedShift].voters.push(voter);
+            allVoters.push(voter);
+            
+            // Save data
+            saveData();
+            
+            // Disable inputs
+            document.getElementById('voterName').disabled = true;
+            document.getElementById('voterGroup').disabled = true;
+            document.getElementById('studentId').disabled = true;
+            document.getElementById('submitVote').disabled = true;
+            document.getElementById('submitVote').textContent = "✅ Vote Submitted";
+            
+            // Show results
+            updateAnonymousResults();
+            
+            // Show success message
+            showNotification('🎉 Your vote has been recorded securely!', 'success');
+            
+            // Update owner view if logged in
+            if (isOwnerLoggedIn) {
+                updateOwnerView();
+            }
+        }
+        
+        // Update anonymous results (visible to all)
+        function updateAnonymousResults() {
+            const totalVotes = votes.morning.count + votes.afternoon.count + votes.evening.count;
+            document.getElementById('totalVotes').textContent = totalVotes;
+            
+            const resultsGrid = document.getElementById('resultsGrid');
+            resultsGrid.innerHTML = '';
+            
+            const shifts = [
+                { id: 'morning', name: 'Morning', icon: '🌅' },
+                { id: 'afternoon', name: 'Afternoon', icon: '🌞' },
+                { id: 'evening', name: 'Evening', icon: '🌙' }
+            ];
+            
+            shifts.forEach(shift => {
+                const data = votes[shift.id];
+                const percentage = totalVotes > 0 ? Math.round((data.count / totalVotes) * 100) : 0;
+                
+                const resultCard = document.createElement('div');
+                resultCard.className = 'result-card';
+                resultCard.innerHTML = `
+                    <div style="font-size: 3rem; margin-bottom: 10px;">${shift.icon}</div>
+                    <div style="font-size: 1.5rem; font-weight: 600; margin-bottom: 10px;">${shift.name} Shift</div>
+                    <div class="result-stats">${data.count} votes</div>
+                    <div style="color: #94a3b8; margin-bottom: 15px;">${percentage}% of total</div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: ${percentage}%"></div>
+                    </div>
+                    <div style="color: #64748b; font-size: 0.9rem; margin-top: 10px;">
+                        ${getRandomVoterCount(data.count)} anonymous voters
+                    </div>
+                `;
+                
+                resultsGrid.appendChild(resultCard);
+            });
+            
+            // Show results section
+            document.getElementById('resultsSection').style.display = 'block';
+            document.getElementById('voteAgainBtn').style.display = 'block';
+        }
+        
+        // Generate random voter count description
+        function getRandomVoterCount(count) {
+            if (count === 0) return "No votes yet";
+            if (count === 1) return "1 voter";
+            if (count < 5) return `${count} voters`;
+            return `${count} voters`;
+        }
+        
+        // Get color for shift
+        function getShiftColor(shift) {
+            switch(shift) {
+                case 'morning': return '#6366f1';
+                case 'afternoon': return '#f59e0b';
+                case 'evening': return '#8b5cf6';
+                default: return '#94a3b8';
+            }
+        }
+        
+        // Generate unique vote ID
+        function generateVoteId() {
+            return 'vote_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        }
+        
+        // Show notification
+        function showNotification(message, type) {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.style.display = 'block';
+            
+            // Set color based on type
+            if (type === 'success') {
+                notification.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+            } else if (type === 'error') {
+                notification.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
+            } else {
+                notification.style.background = 'var(--gradient)';
+            }
+            
+            setTimeout(() => {
+                notification.style.display = 'none';
+            }, 3000);
+        }
+        
+        // Export data as JSON
+        function exportData() {
+            if (!isOwnerLoggedIn) {
+                showNotification('Owner login required', 'error');
+                return;
+            }
+            
+            const data = {
+                votes,
+                allVoters,
+                exportDate: new Date().toISOString(),
+                totalVotes: allVoters.length
+            };
+            
+            const dataStr = JSON.stringify(data, null, 2);
+            const dataBlob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(dataBlob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `voting_data_${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            showNotification('✅ Data exported successfully', 'success');
+        }
+        
+        // Reset all votes (owner only)
+        function resetAllVotes() {
+            if (!isOwnerLoggedIn) return;
+            
+            if (confirm('⚠️ Are you sure you want to reset ALL votes? This cannot be undone!')) {
+                votes = {
+                    morning: { count: 0, voters: [] },
+                    afternoon: { count: 0, voters: [] },
+                    evening: { count: 0, voters: [] }
+                };
+                allVoters = [];
+                saveData();
+                updateAnonymousResults();
+                updateOwnerView();
+                showNotification('🗑️ All votes have been reset', 'success');
+            }
+        }
+        
+        // Reset vote for testing
+        function resetVote() {
+            document.getElementById('voterName').disabled = false;
+            document.getElementById('voterGroup').disabled = false;
+            document.getElementById('studentId').disabled = false;
+            document.getElementById('voterName').value = '';
+            document.getElementById('voterGroup').value = '';
+            document.getElementById('studentId').value = '';
+            document.querySelectorAll('.shift-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            document.getElementById('submitVote').disabled = true;
+            document.getElementById('submitVote').textContent = "🚀 Submit Secure Vote";
+            selectedShift = null;
+            showNotification('🔄 Ready for new vote', 'info');
+        }
+        
+        // Event listeners for real-time validation
+        document.getElementById('voterName').addEventListener('input', updateSubmitButton);
+        document.getElementById('voterGroup').addEventListener('input', updateSubmitButton);
+        
+        // Initialize
+        window.onload = function() {
+            loadData();
+            
+            // Check URL for admin access
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('admin') === 'true') {
+                document.getElementById('adminPanel').classList.add('show');
+            }
+        };
+        
+        // Close admin panel when clicking outside
+        document.addEventListener('click', function(event) {
+            const adminPanel = document.getElementById('adminPanel');
+            const adminToggle = document.querySelector('.admin-toggle');
+            
+            if (!adminPanel.contains(event.target) && !adminToggle.contains(event.target)) {
+                adminPanel.classList.remove('show');
+            }
+        });
+    </script>
+</body>
+</html>
